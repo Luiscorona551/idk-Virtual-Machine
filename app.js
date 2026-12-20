@@ -139,6 +139,13 @@ async function refresh(){try{const health=await api('/health');setBackendState(B
 async function startVm(i){try{const data=await api('/vms/'+encodeURIComponent(machines[i].id)+'/start',{method:'POST',body:'{}'});machines[i].status=data.status||'running';render();}catch(e){alert(e.message);}}
 async function stopVm(i){try{const data=await api('/vms/'+encodeURIComponent(machines[i].id)+'/stop',{method:'POST',body:'{}'});machines[i].status=data.status||'stopped';render();}catch(e){alert(e.message);}}
 async function editVm(i){toForm(machines[i]);show('create');}
+async function bootAndShow(vm){
+  try{const started=await api('/vms/'+encodeURIComponent(vm.id)+'/start',{method:'POST',body:'{}'});vm.status=started.status||'running';}
+  catch(error){render();alert('The machine was created, but starting it failed: '+error.message);return;}
+  render();
+  try{await openConsole(vm);const head=document.querySelector('.console-head strong');if(head)head.textContent=vm.name+' console · booting, the screen can stay dark for a minute or two';}
+  catch(error){render();alert('It is running, but the screen could not open: '+error.message);}
+}
 window.editVm=editVm;window.startVm=startVm;window.stopVm=stopVm;window.openConsole=openConsole;
 function resetForm(){delete $('#vmForm').dataset.edit;$('#vmForm').reset();$('#name').value='My Idk VM';$('#cpu').value=4;$('#ram').value=8;$('#disk').value=64;$('#diskBus').value='sata';$('#display').value='default';$('#sound').value='hda';$('#firmware').value='bios';$('#bootDevice').value='disk';$('#bootOrder').value='disk,iso,network';$('#iso').value='';$('#isoMeta').textContent='Choose an ISO from your device.';importedIso=null;partitions=[{name:'System',sizeGb:64,filesystem:'Unformatted',type:'Primary'}];}
 document.querySelectorAll('.nav').forEach(n=>n.onclick=()=>show(n.dataset.view));
@@ -151,5 +158,5 @@ $('#closePartitions').onclick=()=>$('#partitionManager').classList.add('hidden')
 $('#addPartition').onclick=()=>{partitions.push({name:'New Partition',sizeGb:10,filesystem:'Unformatted',type:'Primary'});renderPartitions();};
 $('#savePartitions').onclick=()=>{const total=partitions.reduce((a,p)=>a+Number(p.sizeGb||0),0);if(total>Number($('#disk').value))return alert('Partition sizes exceed the virtual disk size.');$('#partitionManager').classList.add('hidden');alert('Partition layout saved for this VM configuration. The guest installer can format the virtual disk when installing the OS.');};
 $('#vmForm').onsubmit=async e=>{e.preventDefault();const body={name:$('#name').value.trim(),cpuCores:Number($('#cpu').value),ramMb:Number($('#ram').value)*1024,diskGb:Number($('#disk').value),cpuModel:$('#cpuModel').value,cpuTopology:$('#topology').value,diskBus:$('#diskBus').value,network:networkValue(),networkAdapter:$('#networkAdapter').value,mac:$('#mac').value.trim(),display:displayValue(),videoMemoryMb:Number($('#videoMemory').value),resolution:$('#resolution').value,soundDevice:$('#sound').value,accel3d:$('#accel3d').value==='on',firmware:$('#firmware').value,bootDevice:$('#bootDevice').value,bootOrder:$('#bootOrder').value.split(',').map(x=>x.trim()).filter(Boolean),iso:importedIso?.name||$('#iso').value.trim(),isoId:importedIso?.id||'',isoName:importedIso?.name||$('#iso').value.trim(),partitions};
-  try{const editId=e.target.dataset.edit;const data=editId?await api('/vms/'+encodeURIComponent(editId),{method:'PATCH',body:JSON.stringify(body)}):await api('/vms',{method:'POST',body:JSON.stringify(body)});if(editId)machines=machines.map(vm=>vm.id===editId?data.vm:vm);else machines.push(data.vm);delete e.target.dataset.edit;render();show('machines');}catch(error){alert(error.message);}};
+  try{const editId=e.target.dataset.edit;const data=editId?await api('/vms/'+encodeURIComponent(editId),{method:'PATCH',body:JSON.stringify(body)}):await api('/vms',{method:'POST',body:JSON.stringify(body)});if(editId){machines=machines.map(vm=>vm.id===editId?data.vm:vm);delete e.target.dataset.edit;render();show('machines');}else{machines.push(data.vm);delete e.target.dataset.edit;render();show('machines');bootAndShow(data.vm);}}catch(error){alert(error.message);}};
 refresh();
