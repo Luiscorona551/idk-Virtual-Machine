@@ -146,7 +146,18 @@ async function bootAndShow(vm){
   try{await openConsole(vm);const head=document.querySelector('.console-head strong');if(head)head.textContent=vm.name+' console · booting, the screen can stay dark for a minute or two';}
   catch(error){render();alert('It is running, but the screen could not open: '+error.message);}
 }
-async function openConsoleAt(i){const vm=machines[i];if(!vm)return;try{await openConsole(vm);}catch(error){alert('The screen could not open: '+error.message);}}
+async function openConsoleAt(i){const vm=machines[i];if(!vm)return;
+  try{await openConsole(vm);return;}
+  catch(error){
+    if(!/not running/i.test(error.message)){alert('The screen could not open: '+error.message);return;}
+    try{
+      const started=await api('/vms/'+encodeURIComponent(vm.id)+'/start',{method:'POST',body:'{}'});
+      machines[i]=Object.assign({},vm,{status:started.status||'running'});render();
+      await openConsole(machines[i]);
+      const head=document.querySelector('.console-head strong');if(head)head.textContent=machines[i].name+' console · booting, the screen can stay dark for a minute or two';
+    }catch(startError){alert('The machine had stopped running, and starting it again failed: '+startError.message);}
+  }
+}
 window.editVm=editVm;window.startVm=startVm;window.stopVm=stopVm;window.openConsole=openConsole;window.openConsoleAt=openConsoleAt;
 function resetForm(){delete $('#vmForm').dataset.edit;$('#vmForm').reset();$('#name').value='My Idk VM';$('#cpu').value=4;$('#ram').value=8;$('#disk').value=64;$('#diskBus').value='sata';$('#display').value='default';$('#sound').value='hda';$('#firmware').value='bios';$('#bootDevice').value='disk';$('#bootOrder').value='disk,iso,network';$('#iso').value='';$('#isoMeta').textContent='Choose an ISO from your device.';importedIso=null;partitions=[{name:'System',sizeGb:64,filesystem:'Unformatted',type:'Primary'}];}
 document.querySelectorAll('.nav').forEach(n=>n.onclick=()=>show(n.dataset.view));
