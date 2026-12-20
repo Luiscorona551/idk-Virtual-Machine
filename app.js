@@ -29,7 +29,7 @@ async function openConsole(vm) {
   const data = await api('/vms/'+encodeURIComponent(vm.id)+'/console');
   const panel=document.createElement('div'); panel.className='console-panel'; panel.innerHTML='<div class="console-head"><strong>'+esc(vm.name)+' console</strong><button class="secondary" id="closeConsole">Close</button></div><div class="console-screen" id="consoleScreen"></div>';
   document.body.append(panel);
-  const { default: RFB } = await import('https://cdn.jsdelivr.net/npm/@novnc/novnc@1.5.0/core/rfb.js');
+  const { default: RFB } = await import('https://cdn.jsdelivr.net/npm/@novnc/novnc@1.4.0/core/rfb.js');
   const apiOrigin=new URL(API_BASE,location.href); const wsProtocol=apiOrigin.protocol==='https:'?'wss:':'ws:';
   const wsUrl=wsProtocol+'//'+apiOrigin.host+'/api/vm/vms/'+encodeURIComponent(vm.id)+'/vnc';
   const rfb=new RFB(panel.querySelector('#consoleScreen'),wsUrl); rfb.scaleViewport=true; rfb.resizeSession=true; rfb.showDotCursor=true; rfb.addEventListener('connect',()=>panel.classList.add('connected')); rfb.addEventListener('disconnect',()=>panel.querySelector('.console-head strong').textContent=vm.name+' console · disconnected');
